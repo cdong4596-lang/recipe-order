@@ -8,4 +8,4 @@
 https://公开地址/?menu=RECIPE_MENU_V1:...
 ```
 
-家人选择菜品后，网页会在浏览器本地生成 `RECIPE_ORDER_V1:` 点单码，再发送给大厨导入 APP。
+家人朋友选择菜品后，网页会在浏览器本地生成 `RECIPE_ORDER_V1:` 点单码，再发送给大厨导入 APP。
