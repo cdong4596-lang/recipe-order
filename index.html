@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#43a653">
+  <title>大厨点单</title>
+  <style>
+    :root{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif;color:#242824;background:#f4f7f3}
+    *{box-sizing:border-box}body{margin:0}.page{width:min(720px,100%);min-height:100vh;margin:auto;padding:18px 16px 42px}.hero{padding:25px 22px;color:#fff;background:linear-gradient(135deg,#56b95e,#2d9148);border-radius:22px;box-shadow:0 10px 26px rgba(45,145,72,.18)}
+    h1{margin:0;font-size:27px}.hero p{margin:9px 0 0;line-height:1.6;opacity:.9}.card{margin-top:16px;padding:19px;background:#fff;border-radius:18px;box-shadow:0 4px 18px rgba(31,60,35,.05)}
+    .dish{display:flex;padding:16px 0;align-items:center;border-bottom:1px solid #edf0ed}.dish:last-child{border-bottom:0}.dish-main{flex:1;min-width:0}.dish-name{font-size:17px;font-weight:700}.dish-desc{margin-top:5px;color:#8a918b;font-size:13px;line-height:1.45}.counter{display:flex;align-items:center;gap:13px;color:#328f48;font-weight:700}.counter button{width:36px;height:36px;padding:0;color:#328f48;background:#eaf7ed;border:0;border-radius:50%;font-size:22px}.counter output{min-width:18px;text-align:center}
+    label{display:block;margin:17px 0 7px;color:#535b54;font-size:14px}.input{width:100%;height:46px;padding:0 13px;color:#252925;background:#f5f7f4;border:1px solid #e2e7e2;border-radius:11px;font:inherit}.row{display:grid;grid-template-columns:1fr 1fr;gap:11px}.note{height:88px;padding:12px;resize:vertical}.primary,.copy{width:100%;height:48px;margin-top:19px;color:#fff;background:#43a653;border:0;border-radius:24px;font-size:16px;font-weight:700}.copy{background:#4d83bf}.result{display:none}.result.show{display:block}.result h2{margin:0;font-size:20px}.hint{color:#747c75;font-size:13px;line-height:1.65}.code{width:100%;height:135px;padding:12px;background:#f2f4f2;border:0;border-radius:11px;word-break:break-all;resize:none}.error{padding:45px 22px;text-align:center}.error strong{display:block;font-size:20px}.error span{display:block;margin-top:10px;color:#8a918b;line-height:1.6}.footer{margin-top:19px;color:#a0a6a1;text-align:center;font-size:12px}@media(max-width:430px){.row{grid-template-columns:1fr}.page{padding-left:13px;padding-right:13px}}
+  </style>
+</head>
+<body>
+  <main id="app" class="page"></main>
+  <script>
+    (() => {
+      "use strict"
+      const MENU_PREFIX = "RECIPE_MENU_V1:"
+      const ORDER_PREFIX = "RECIPE_ORDER_V1:"
+      const app = document.querySelector("#app")
+
+      function decodePayload(value) {
+        const normalized = value.replace(/-/g, "+").replace(/_/g, "/")
+        const padded = normalized + "=".repeat((4 - normalized.length % 4) % 4)
+        const bytes = Uint8Array.from(atob(padded), character => character.charCodeAt(0))
+        return JSON.parse(new TextDecoder().decode(bytes))
+      }
+
+      function encodePayload(payload) {
+        const bytes = new TextEncoder().encode(JSON.stringify(payload))
+        let binary = ""
+        bytes.forEach(byte => { binary += String.fromCharCode(byte) })
+        return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "")
+      }
+
+      function readMenu() {
+        const value = new URLSearchParams(location.search).get("menu") || ""
+        const start = value.indexOf(MENU_PREFIX)
+        if (start < 0) throw new Error("链接中没有找到菜单信息")
+        const menu = decodePayload(value.slice(start + MENU_PREFIX.length))
+        if (menu.type !== "recipe-menu" || !Array.isArray(menu.recipes) || !menu.recipes.length) throw new Error("菜单内容不完整")
+        return menu
+      }
+
+      function escapeHtml(value) {
+        return String(value ?? "").replace(/[&<>"']/g, character => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[character])
+      }
+
+      function localDate(date) {
+        const offset = date.getTimezoneOffset() * 60000
+        return new Date(date.getTime() - offset).toISOString().slice(0, 10)
+      }
+
+      function showError(message) {
+        app.innerHTML = `<section class="card error"><strong>无法打开菜单</strong><span>${escapeHtml(message)}，请让大厨重新分享点单链接。</span></section>`
+      }
+
+      async function copyText(text) {
+        try {
+          await navigator.clipboard.writeText(text)
+        } catch (_) {
+          const area = document.querySelector("#orderCode")
+          area.focus(); area.select()
+          document.execCommand("copy")
+        }
+      }
+
+      let menu
+      try { menu = readMenu() } catch (error) { showError(error.message || "菜单链接无效"); return }
+      const quantities = menu.recipes.map(() => 0)
+      const today = localDate(new Date())
+      const lastDay = localDate(new Date(Date.now() + 366 * 86400000))
+
+      app.innerHTML = `
+        <header class="hero"><h1>${escapeHtml(menu.name || "大厨菜单")}</h1><p>选好想吃的菜，生成点单码后发给大厨确认。</p></header>
+        <section class="card" id="dishes">${menu.recipes.map((recipe, index) => `
+          <article class="dish"><div class="dish-main"><div class="dish-name">${escapeHtml(recipe.name)}</div><div class="dish-desc">${escapeHtml(recipe.servings || 1)} 人份 · ${escapeHtml(recipe.description || "家常菜")}</div></div>
+          <div class="counter"><button type="button" data-action="minus" data-index="${index}" aria-label="减少">−</button><output id="quantity-${index}">0</output><button type="button" data-action="plus" data-index="${index}" aria-label="增加">＋</button></div></article>`).join("")}</section>
+        <section class="card"><label for="customer">点单人昵称</label><input id="customer" class="input" maxlength="20" placeholder="例如：妈妈">
+          <label>用餐时间</label><div class="row"><input id="date" class="input" type="date" min="${today}" max="${lastDay}"><input id="time" class="input" type="time" value="18:00"></div>
+          <label for="people">用餐人数</label><input id="people" class="input" type="number" min="1" max="30" value="2">
+          <label for="note">备注（可选）</label><textarea id="note" class="input note" maxlength="200" placeholder="口味、忌口或其他要求"></textarea>
+          <button id="submit" class="primary" type="button">生成点单码</button></section>
+        <section id="result" class="card result"><h2>点单已生成</h2><p class="hint">点击复制，然后把完整点单码发送给大厨。数据不会上传到服务器。</p><textarea id="orderCode" class="code" readonly></textarea><button id="copy" class="copy" type="button">复制点单码</button></section>
+        <footer class="footer">大厨点单 · 静态网页不会保存个人信息</footer>`
+
+      document.querySelector("#dishes").addEventListener("click", event => {
+        const button = event.target.closest("button[data-action]")
+        if (!button) return
+        const index = Number(button.dataset.index)
+        quantities[index] = Math.max(0, Math.min(20, quantities[index] + (button.dataset.action === "plus" ? 1 : -1)))
+        document.querySelector(`#quantity-${index}`).textContent = quantities[index]
+      })
+
+      document.querySelector("#submit").addEventListener("click", () => {
+        const customerName = document.querySelector("#customer").value.trim()
+        const people = Math.max(1, Number(document.querySelector("#people").value) || 1)
+        const selectedDate = document.querySelector("#date").value
+        const selectedTime = document.querySelector("#time").value || "18:00"
+        const items = menu.recipes.map((recipe, index) => ({recipeId:recipe.id,recipeName:recipe.name,quantity:quantities[index],people})).filter(item => item.quantity > 0)
+        if (!items.length) return alert("请至少选择一道菜")
+        if (!customerName) return alert("请填写点单人昵称")
+        const order = {orderId:`order-${Date.now()}-${Math.random().toString(36).slice(2,8)}`,menuId:menu.menuId,menuName:menu.name,customerName,diningTime:selectedDate ? `${selectedDate} ${selectedTime}` : "",note:document.querySelector("#note").value.trim(),items,createdAt:new Date().toISOString(),version:1,type:"recipe-order"}
+        document.querySelector("#orderCode").value = ORDER_PREFIX + encodePayload(order)
+        document.querySelector("#result").classList.add("show")
+        document.querySelector("#result").scrollIntoView({behavior:"smooth",block:"start"})
+      })
+
+      document.querySelector("#copy").addEventListener("click", async event => {
+        await copyText(document.querySelector("#orderCode").value)
+        event.currentTarget.textContent = "已复制，请发送给大厨"
+      })
+    })()
+  </script>
+</body>
+</html>
