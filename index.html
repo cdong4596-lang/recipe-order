@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#43a653">
-  <title>大厨点单</title>
+  <title>家人朋友点单</title>
   <style>
     :root{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif;color:#242824;background:#f4f7f3}
     *{box-sizing:border-box}body{margin:0}.page{width:min(720px,100%);min-height:100vh;margin:auto;padding:18px 16px 42px}.hero{padding:25px 22px;color:#fff;background:linear-gradient(135deg,#56b95e,#2d9148);border-radius:22px;box-shadow:0 10px 26px rgba(45,145,72,.18)}
@@ -85,7 +85,7 @@
           <label for="note">备注（可选）</label><textarea id="note" class="input note" maxlength="200" placeholder="口味、忌口或其他要求"></textarea>
           <button id="submit" class="primary" type="button">生成点单码</button></section>
         <section id="result" class="card result"><h2>点单已生成</h2><p class="hint">点击复制，然后把完整点单码发送给大厨。数据不会上传到服务器。</p><textarea id="orderCode" class="code" readonly></textarea><button id="copy" class="copy" type="button">复制点单码</button></section>
-        <footer class="footer">大厨点单 · 静态网页不会保存个人信息</footer>`
+        <footer class="footer">家人朋友点单 · 静态网页不会保存个人信息</footer>`
 
       document.querySelector("#dishes").addEventListener("click", event => {
         const button = event.target.closest("button[data-action]")
